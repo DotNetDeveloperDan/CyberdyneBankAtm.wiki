@@ -1,0 +1,94 @@
+Cyberdyne Bank ATM Functionality Summary
+Overview
+The Cyberdyne Bank ATM API project was developed using the Clean Architecture pattern combined with the CQRS design pattern.
+
+Clean Architecture promotes separation of concerns, with loosely coupled layers where dependencies flow outward from a stable inner core.
+
+Within this architecture, CQRS is used to further segregate read and write operations.
+
+Why Clean Architecture?
+Testability, scalability, and modularity.
+
+The core domain entities — such as Account, Transaction, and User — are placed in the center (Domain project) where they remain isolated from infrastructure, frameworks, or libraries.
+
+This ensures stability and easier evolution of the core business logic.
+
+Why CQRS?
+Separates reads (balance inquiries, transaction history) from writes (deposits, transfers, withdrawals).
+
+Improves maintainability and clarity by isolating query-optimized operations from command-driven consistency-critical operations.
+
+Allows read operations to be optimized for speed (e.g., caching, denormalized views) while writes enforce strict consistency and atomicity.
+
+Why is Atomicity Critical?
+In banking scenarios involving transactions between accounts, atomicity guarantees that all steps in a transaction complete successfully or none do, preserving data integrity. For example, a transfer operation requires:
+
+Deducting money from the donor account
+
+Crediting money to the recipient account
+
+Updating transaction history for the donor account (deduction)
+
+Updating transaction history for the recipient account (credit)
+
+If any step fails, the entire transaction is rolled back to the previous consistent state.
+
+How Atomicity Is Handled in This Project
+Each command and query has an associated handler (CQRS characteristic).
+
+The handlers inject a single DbContext instance.
+
+Using Entity Framework Core (EF Core), SaveChangesAsync wraps operations in a database transaction that commits if all succeed or rolls back on failure.
+
+For more complex scenarios (multiple contexts, bulk operations), transactions can be manually scoped.
+
+Why EF Core?
+Simplicity and robust CRUD support.
+
+Easy migrations for evolving the database schema.
+
+Native support for SQLite, SQL Server, and PostgreSQL.
+
+Navigation properties simplify relationship mappings.
+
+Built-in error handling and transaction support ideal for this use case.
+
+Why Have TransactionCompletedDomainEvent?
+The project uses the Mediator pattern inherent in CQRS, enabling domain events.
+
+TransactionCompletedDomainEvent is published after a transaction completes to allow other parts of the system to react asynchronously.
+
+In hindsight, a dedicated HistoryTransactionEventHandler subscribing to this event would have been preferable, instead of bundling history updates inside the transaction handler.
+
+Limitations Encountered
+SQLite Limitations:
+
+Limited data types (e.g., no native date type).
+
+No concurrency support.
+
+Database size constraints.
+
+Limited security features.
+
+Weak support for complex joins.
+
+Messaging Infrastructure:
+
+For a microservices ecosystem, a robust message broker like Kafka, Azure Service Bus, or RabbitMQ combined with MassTransit would be preferred.
+
+Authentication/Authorization:
+
+Not implemented in this project.
+
+For external-facing applications, using an OIDC provider like Okta or Auth0 is recommended.
+
+For internal service communication, Kafka supports JWT-based OAuth2 authentication.
+
+REST API Usage:
+
+REST is sufficient for desktop browsers or kiosks with reliable, high-speed connections.
+
+For mobile or low-bandwidth clients, gRPC endpoints would be preferable.
+
+An API gateway could be used to route low-bandwidth clients to gRPC and high-bandwidth clients to REST.
